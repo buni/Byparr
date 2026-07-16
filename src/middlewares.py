@@ -15,9 +15,16 @@ class LogRequest(BaseHTTPMiddleware):
             return await call_next(request)
 
         start_time = time.perf_counter()
-        request_body = LinkRequest.model_validate(await request.json())
+        try:
+            request_body = LinkRequest.model_validate(await request.json())
+            url = request_body.url
+        except Exception:
+            # Never let logging turn a bad body into a plain-text 500 — that would
+            # look like a non-JSON backend error to FlareSolverr clients. Let the
+            # route's own validation produce a proper JSON error instead.
+            url = "unparseable body"
         logger.info(
-            f"From: {request.client.host if request.client else 'unknown'} at {time.strftime('%Y-%m-%d %H:%M:%S')}: {request_body.url}"
+            f"From: {request.client.host if request.client else 'unknown'} at {time.strftime('%Y-%m-%d %H:%M:%S')}: {url}"
         )
         response = await call_next(request)
         process_time = time.perf_counter() - start_time
